@@ -66,7 +66,8 @@ bash reproduce-windows.sh --smoke  # quick installation check
 A laptop is enough; no GPU is used. Measured on 2026-11-29 on a 2-core x86-64
 Linux machine: 2.5 GB of disk for the software environment, 206 MB for the raw
 data, about 1 GB of memory; training takes about 8 minutes and the report
-about 10 seconds. With 4 or more cores training is faster (the number of
+about 10 seconds. On a 4-core GitHub Actions runner training takes about
+2.5 minutes and the whole `pixi run reproduce` about 5 minutes (the number of
 threads is set in `config/config.yaml`).
 
 ## Outputs
@@ -90,12 +91,17 @@ cancer-associated stroma (recall 42%), most often predicted as debris.
 Rerunning on the same machine gives byte-identical `results/metrics.json`: the
 seed is fixed and PyTorch runs in deterministic mode. On a different CPU,
 operating system or thread count the floating-point arithmetic takes a
-different path, and the numbers change. We measured how much by training with
-1 thread instead of 4 on the same machine: validation accuracy 95.90%
-(vs 95.70%), test accuracy 81.98% (vs 84.72%), test macro-F1 0.758 (vs 0.800),
-and the same most frequent error. So treat a **validation accuracy of
-95–96.5%** and a **test accuracy of about 81–87%** as a successful
-reproduction. The test number varies much more than the validation number:
+different path, and the numbers change. Measured so far:
+
+| Run | Validation accuracy | Test accuracy | Test macro-F1 |
+|---|---:|---:|---:|
+| linux-64, 2 cores, 4 threads (table above) | 95.70% | 84.72% | 0.800 |
+| Same machine, 1 thread | 95.90% | 81.98% | 0.758 |
+| GitHub Actions `ubuntu-latest` ([Reproduce run](https://github.com/hzzzzzhappy/cbio7501-mnist-resnet/actions/runs/46297151458)) | 95.82% | 81.87% | 0.775 |
+
+All three runs have the same most frequent error (adipose predicted as smooth
+muscle). So treat a **validation accuracy of 95–96.5%** and a **test accuracy
+of about 80–87%** as a successful reproduction. The test number varies much more than the validation number:
 accuracy in a new center is sensitive to small differences in the trained
 weights, which is itself a finding of this project.
 
