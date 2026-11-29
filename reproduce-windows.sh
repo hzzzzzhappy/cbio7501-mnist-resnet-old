@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     echo "Usage: bash reproduce-windows.sh [--smoke]"
-    echo "Default: train a ResNet on MNIST and evaluate all 10,000 test images."
+    echo "Default: train a ResNet on PathMNIST, evaluate all 7,180 test patches, render the report."
     echo "--smoke: check the environment and model on tiny synthetic inputs."
 }
 
@@ -24,7 +24,7 @@ fi
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_url=https://github.com/hzzzzzhappy/cbio7501-mnist-resnet.git
-if [[ -f "$script_dir/pixi.lock" && -f "$script_dir/run_experiment.py" && -f "$script_dir/fetch_data.py" ]]; then
+if [[ -f "$script_dir/pixi.lock" && -f "$script_dir/scripts/train_resnet.py" && -f "$script_dir/scripts/download_data.py" ]]; then
     cd -- "$script_dir"
 else
     # Also support a reviewer who downloads just this shell script.
@@ -44,7 +44,7 @@ if [[ "$mode" == smoke ]]; then
     exit 0
 fi
 
-echo "Running the full MNIST experiment from the locked Pixi environment."
+echo "Running the full PathMNIST experiment from the locked Pixi environment."
 pixi run --locked reproduce
 pixi run --locked python - <<'PY'
 import json
@@ -54,13 +54,14 @@ path = Path("results/metrics.json")
 metrics = json.loads(path.read_text(encoding="utf-8"))
 matrix = metrics["confusion_matrix_true_rows_predicted_columns"]
 total = sum(sum(row) for row in matrix)
-if metrics["data"] != "MNIST" or len(matrix) != 10 or any(len(row) != 10 for row in matrix) or total != 10000:
-    raise SystemExit("Expected a 10 by 10 confusion matrix for all 10,000 MNIST test images.")
-correct = sum(matrix[digit][digit] for digit in range(10))
-if abs(correct / total - metrics["test_accuracy"]) > 1e-9:
+if not metrics["data"].startswith("PathMNIST") or len(matrix) != 9 or any(len(row) != 9 for row in matrix) or total != 7180:
+    raise SystemExit("Expected a 9 by 9 confusion matrix for all 7,180 PathMNIST test patches.")
+correct = sum(matrix[k][k] for k in range(9))
+if abs(correct / total - metrics["test"]["accuracy"]) > 1e-9:
     raise SystemExit("The confusion matrix and reported accuracy disagree.")
-print(f"Test accuracy: {correct:,}/{total:,} ({correct/total:.2%})")
+print(f"Test accuracy: {correct:,}/{total:,} ({correct/total:.2%}), macro-F1 {metrics['test']['macro_f1']:.3f}")
 for error in metrics["most_frequent_errors"][:1]:
-    print(f"Most frequent error: {error['true_digit']} predicted as {error['predicted_digit']} ({error['count']} images)")
+    print(f"Most frequent error: {error['true']} predicted as {error['predicted']} ({error['count']} patches)")
 print(f"Full results: {path.resolve()}")
+print(f"Report: {Path('reports/pathmnist-report.html').resolve()}")
 PY

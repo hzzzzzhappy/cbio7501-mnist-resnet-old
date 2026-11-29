@@ -1,0 +1,10 @@
+label	tissue
+0	adipose
+1	background
+2	debris
+3	lymphocytes
+4	mucus
+5	smooth muscle
+6	normal colon mucosa
+7	cancer-associated stroma
+8	colorectal adenocarcinoma epithelium

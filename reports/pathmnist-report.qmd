@@ -1,0 +1,192 @@
+---
+title: "Colorectal tissue classification across clinical centers"
+subtitle: "A small ResNet on PathMNIST"
+author: "Hanzhe Liang"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+bibliography: references.bib
+jupyter: python3
+---
+
+## Question
+
+How accurately does a small residual network [@he2016resnet], trained on
+colorectal tissue patches from one clinical center, classify patches from a
+*different* center, and which tissue types does it confuse most often?
+
+```{python}
+#| label: setup
+import json
+import platform
+import sys
+
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import torch
+import yaml
+
+metrics = json.load(open("results/metrics.json"))
+config = yaml.safe_load(open("config/config.yaml"))
+classes = metrics["classes"]
+confusion = np.array(metrics["confusion_matrix_true_rows_predicted_columns"])
+sizes = metrics["split_sizes"]
+val, test = metrics["validation"], metrics["test"]
+pct = lambda x: f"{100 * x:.1f}%"  # noqa: E731
+```
+
+## Data
+
+PathMNIST, part of MedMNIST v2 [@yang2023medmnist], contains hematoxylin and
+eosin stained patches of colorectal tissue, resized to 28 × 28 colour pixels,
+in nine tissue classes. It is derived from the NCT-CRC-HE-100K and
+CRC-VAL-HE-7K datasets of @kather2019. We use the official splits: training
+(`{python} f"{sizes['train']:,}"` patches) and validation
+(`{python} f"{sizes['validation']:,}"`) come from NCT-CRC-HE-100K; the test
+set (`{python} f"{sizes['test']:,}"` patches) is CRC-VAL-HE-7K, from a
+different clinical center. @tbl-classes shows that the class proportions differ
+between the two centers.
+
+```{python}
+#| label: tbl-classes
+#| tbl-cap: "Patches per tissue class in the training split (center 1) and the test split (center 2)."
+from IPython.display import Markdown
+
+with np.load(config["data"]) as archive:
+    train_counts = np.bincount(archive["train_labels"].ravel(), minlength=len(classes))
+    test_counts = np.bincount(archive["test_labels"].ravel(), minlength=len(classes))
+rows = ["| Tissue | Training | % | Test | % |", "|---|---:|---:|---:|---:|"]
+for name, a, b in zip(classes, train_counts, test_counts):
+    rows.append(f"| {name} | {a:,} | {pct(a / train_counts.sum())} | {b:,} | {pct(b / test_counts.sum())} |")
+Markdown("\n".join(rows))
+```
+
+## Method
+
+`scripts/train_resnet.py` trains a ResNet with three residual blocks
+(`{python} f"{metrics['parameters']:,}"` trainable parameters) for
+`{python} config['epochs']` epochs with AdamW, a cosine learning-rate schedule
+starting at `{python} config['learning_rate']`, batches of
+`{python} config['batch_size']` and random flips of the training patches. All
+settings come from `config/config.yaml`; the random seed
+(`{python} config['seed']`) fixes the initial weights, the batch order and the
+flips. After each epoch the model is scored on the validation split; the
+epoch with the highest validation accuracy (epoch
+`{python} metrics['selected_epoch']`) is evaluated once on the test split.
+Macro-F1 gives each of the nine classes equal weight.
+
+## Results
+
+```{python}
+#| label: fig-history
+#| fig-cap: "Training loss (left) and validation accuracy (right) after each epoch. The open circle marks the epoch whose weights are evaluated on the test set."
+#| fig-alt: "Two line charts side by side with epoch on the horizontal axis. The left chart shows the training cross-entropy loss falling with each epoch. The right chart shows validation accuracy in percent for each epoch, with an open circle on the epoch with the highest value, which is the one used for testing."
+epochs = [h["epoch"] for h in metrics["history"]]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 3.2))
+ax1.plot(epochs, [h["train_loss"] for h in metrics["history"]], marker="o", color="#2a78d6")
+ax1.set_xlabel("Epoch")
+ax1.set_ylabel("Training loss")
+accs = [100 * h["validation_accuracy"] for h in metrics["history"]]
+ax2.plot(epochs, accs, marker="o", color="#2a78d6")
+best = metrics["selected_epoch"]
+ax2.plot(best, accs[best - 1], marker="o", markersize=12, markerfacecolor="none", color="#eb6834")
+ax2.set_xlabel("Epoch")
+ax2.set_ylabel("Validation accuracy (%)")
+for ax in (ax1, ax2):
+    ax.set_xticks(epochs)
+    ax.grid(alpha=0.3)
+fig.tight_layout()
+plt.show()
+```
+
+On the validation split, from the same center as the training data, the
+selected model reaches an accuracy of `{python} pct(val['accuracy'])`
+(macro-F1 `{python} f"{val['macro_f1']:.3f}"`). On the test split from the
+other center the accuracy is `{python} pct(test['accuracy'])` (macro-F1
+`{python} f"{test['macro_f1']:.3f}"`): a drop of
+`{python} f"{100 * (val['accuracy'] - test['accuracy']):.1f}"` percentage
+points when the model moves to a new center.
+
+```{python}
+#| label: fig-confusion
+#| fig-cap: "Confusion matrix on the test split (center 2). Each row is a true tissue class and sums to 100%; each column is the predicted class. The diagonal holds the recall of each class; off-diagonal cells show which classes are mistaken for which."
+#| fig-alt: "A nine by nine heat map of percentages. Rows are the true tissue classes and columns the predicted classes, in the order adipose, background, debris, lymphocytes, mucus, smooth muscle, normal colon mucosa, cancer-associated stroma and colorectal adenocarcinoma epithelium. Darker blue means a larger share of the row. Each cell is labelled with its percentage; most of the mass lies on the diagonal, and the largest off-diagonal cells mark the most common confusions listed in the table below."
+share = confusion / confusion.sum(axis=1, keepdims=True)
+fig, ax = plt.subplots(figsize=(7.5, 6.5))
+image = ax.imshow(100 * share, cmap="Blues", vmin=0, vmax=100)
+ax.set_xticks(range(len(classes)), classes, rotation=45, ha="right")
+ax.set_yticks(range(len(classes)), classes)
+ax.set_xlabel("Predicted tissue")
+ax.set_ylabel("True tissue")
+for i in range(len(classes)):
+    for j in range(len(classes)):
+        if share[i, j] >= 0.005:
+            ax.text(j, i, f"{100 * share[i, j]:.0f}", ha="center", va="center", fontsize=8,
+                    color="white" if share[i, j] > 0.5 else "black")
+fig.colorbar(image, ax=ax, label="% of true class", shrink=0.8)
+fig.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-errors
+#| tbl-cap: "The five most frequent errors on the test split."
+top = metrics["most_frequent_errors"]
+rows = ["| True tissue | Predicted as | Patches | % of true class |", "|---|---|---:|---:|"]
+for e in top:
+    total = confusion[classes.index(e["true"])].sum()
+    rows.append(f"| {e['true']} | {e['predicted']} | {e['count']:,} | {pct(e['count'] / total)} |")
+Markdown("\n".join(rows))
+```
+
+```{python}
+#| label: tbl-recall
+#| tbl-cap: "Recall (share of each true class predicted correctly) and precision per tissue class, on the validation split (center 1) and the test split (center 2)."
+rows = ["| Tissue | Recall, validation | Recall, test | Precision, test |", "|---|---:|---:|---:|"]
+for k, name in enumerate(classes):
+    rows.append(f"| {name} | {pct(val['recall'][k])} | {pct(test['recall'][k])} | {pct(test['precision'][k])} |")
+Markdown("\n".join(rows))
+```
+
+```{python}
+#| label: worst
+worst = int(np.argmin(test["recall"]))
+first = top[0]
+```
+
+The most frequent single error is *`{python} first['true']`* predicted as
+*`{python} first['predicted']`* (`{python} f"{first['count']:,}"` patches).
+The class recognised worst in the new center is
+*`{python} classes[worst]`*, with a recall of
+`{python} pct(test['recall'][worst])` (@tbl-recall).
+
+## Limitations
+
+The patches are only 28 × 28 pixels, much smaller than the 224 × 224 originals,
+and the model is small and trained for a few epochs on CPU. The result is one
+seed: a different seed, CPU or thread count gives slightly different numbers
+(the README reports how much the test accuracy moved when only the number of CPU threads changed). Differences in staining between the
+two centers are not corrected.
+
+## Software
+
+```{python}
+#| label: software
+print(f"Python {platform.python_version()} on {platform.system()} {platform.machine()}")
+print(f"PyTorch {torch.__version__}, NumPy {np.__version__}, Matplotlib {matplotlib.__version__}")
+print(f"Training ran with PyTorch {metrics['software']['torch']}, {config['threads']} CPU threads")
+```
+
+The exact versions of every package are recorded in `pixi.lock`.
+
+## References
+
+::: {#refs}
+:::

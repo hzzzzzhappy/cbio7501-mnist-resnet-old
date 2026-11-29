@@ -1,4 +1,4 @@
-name: Reproduce MNIST on Windows
+name: Reproduce PathMNIST on Windows
 on: workflow_dispatch
 permissions:
   contents: read
@@ -6,7 +6,7 @@ permissions:
 jobs:
   reproduce:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
@@ -20,6 +20,8 @@ jobs:
       - name: Save review metrics
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-mnist-metrics
-          path: results/metrics.json
+          name: windows-pathmnist-results
+          path: |
+            results/metrics.json
+            reports/pathmnist-report.html
           if-no-files-found: error
