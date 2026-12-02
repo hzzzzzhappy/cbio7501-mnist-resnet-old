@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Colorectal tissue classification across clinical centers with a small ResNet on PathMNIST"
+abstract: "A reproducible CBIO7501 capstone: a small ResNet trained on PathMNIST patches from one clinical center and tested on patches from another, with a confusion-matrix analysis of which tissue types are mistaken for which."
+type: software
+authors:
+  - given-names: "Hanzhe"
+    family-names: "Liang"
+repository-code: "https://github.com/hzzzzzhappy/cbio7501-mnist-resnet"
+license: MIT
+version: 1.0.0
+date-released: "2026-11-29"
+keywords:
+  - reproducibility
+  - computational pathology
+  - colorectal cancer
+  - MedMNIST
+  - ResNet
+references:
+  - type: article
+    title: "MedMNIST v2 - A large-scale lightweight benchmark for 2D and 3D biomedical image classification"
+    authors:
+      - family-names: "Yang"
+        given-names: "Jiancheng"
+      - name: "et al."
+    journal: "Scientific Data"
+    volume: 10
+    start: 41
+    year: 2023
+    doi: "10.1038/s41597-022-01721-8"
+  - type: data
+    title: "MedMNIST v2 (PathMNIST)"
+    authors:
+      - family-names: "Yang"
+        given-names: "Jiancheng"
+      - name: "et al."
+    year: 2024
+    doi: "10.5281/zenodo.10519652"
+    license: CC-BY-4.0
+  - type: article
+    title: "Predicting survival from colorectal cancer histology slides using deep learning: A retrospective multicenter study"
+    authors:
+      - family-names: "Kather"
+        given-names: "Jakob Nikolas"
+      - name: "et al."
+    journal: "PLOS Medicine"
+    volume: 16
+    issue: 1
+    start: e1002730
+    year: 2019
+    doi: "10.1371/journal.pmed.1002730"

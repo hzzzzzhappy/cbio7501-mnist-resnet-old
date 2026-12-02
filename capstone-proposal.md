@@ -1,12 +1,12 @@
-# Handwritten digit recognition with a ResNet
+# Colorectal tissue classification across clinical centers with a ResNet
 
 ## Project description
 
-I will train a small residual neural network (ResNet) to recognize handwritten digits from 0 to 9. The model takes a 28 × 28 grayscale image and predicts one digit. I will use Pixi to make the data download, training, and evaluation reproducible.
+I will train a small residual neural network (ResNet) to classify nine types of colorectal tissue in 28 × 28 colour patches of H&E-stained histology. The patches for training come from one clinical center and the test patches from another. Pixi will manage the software environment and one command (`pixi run reproduce`) will download the data, train the model and render a Quarto report.
 
 ## Scientific question
 
-How accurately can the ResNet classify previously unseen handwriting, and which digits does it most often confuse? I will use 55,000 images for training and 5,000 for validation. I will select the checkpoint with the highest validation accuracy, then evaluate it on the 10,000 official test images. I will report overall accuracy and use a confusion matrix to identify the most frequent errors, such as a 4 predicted as a 9.
+How accurately does the ResNet classify tissue from a clinical center it has never seen, and which tissue types does it confuse most often? I will train on the 89,996 official PathMNIST training patches and select the checkpoint with the highest accuracy on the 10,004 validation patches (same center). I will then evaluate it once on the 7,180 test patches from the other center, report accuracy and macro-F1, and use a confusion matrix to find the most frequent errors.
 
 ## GitHub repository
 
@@ -14,4 +14,4 @@ How accurately can the ResNet classify previously unseen handwriting, and which 
 
 ## Data and license
 
-I will use the [MNIST handwritten digit dataset distributed by Keras](https://keras.io/api/datasets/mnist/). Yann LeCun and Corinna Cortes hold the dataset copyright. MNIST is available under [Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)](https://creativecommons.org/licenses/by-sa/3.0/).
+I will use [PathMNIST from MedMNIST v2](https://doi.org/10.5281/zenodo.10519652) (Yang et al., *Scientific Data*, 2023), derived from [Kather et al.'s colorectal histology datasets](https://doi.org/10.5281/zenodo.1214456) (*PLOS Medicine*, 2019). PathMNIST is available under [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).

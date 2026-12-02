@@ -1,0 +1,17 @@
+# Settings for training and evaluating the ResNet on PathMNIST.
+# Change a setting here, not inside the code; `pixi run reproduce` reads this file.
+
+data: data/raw/pathmnist.npz     # downloaded by `pixi run download`
+classes: metadata/classes.tsv    # label number -> tissue name
+output: results/metrics.json     # read by the report
+
+seed: 7501          # fixes weight initialization and minibatch order
+epochs: 5           # the checkpoint with the best validation accuracy is kept
+batch_size: 128
+learning_rate: 0.002   # start of a cosine schedule that ends at 0
+weight_decay: 0.0001  # AdamW
+augment_flips: true   # random horizontal/vertical flips of training patches
+threads: 4          # CPU threads; results are identical only for the same value
+
+# Channels of the three residual blocks of the small ResNet
+channels: [16, 32, 64]

@@ -1,0 +1,2 @@
+name	url	md5	dest	license
+pathmnist	https://zenodo.org/records/10519652/files/pathmnist.npz?download=1	a8b06965200029087d5bd730944a56c1	data/raw/pathmnist.npz	CC BY 4.0
